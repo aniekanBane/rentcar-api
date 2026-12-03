@@ -24,4 +24,4 @@ jobs:
           cache: maven
 
       - name: Build with Maven wrapper
-        run: ./mvnw -B verify -DskipTests -f pom.xml
+        run: ./mvnw -B verify -f pom.xml
