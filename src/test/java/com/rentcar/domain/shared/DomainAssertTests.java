@@ -1,7 +1,12 @@
 package com.rentcar.domain.shared;
 
+import java.math.BigDecimal;
+import java.math.BigInteger;
+import java.util.stream.Stream;
+
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.NullAndEmptySource;
 import org.junit.jupiter.params.provider.ValueSource;
 
@@ -163,20 +168,105 @@ class DomainAssertTests {
     }
 
     @Test
-    void nonNegativeShouldNotThrowWhenNullZeroOrPositive() {
-        assertThatCode(() -> DomainAssert.nonNegative(null, ERROR_CODE, PARAM_NAME, null))
+    void inRangeShouldNotThrowWhenNullOrWithinInclusiveBounds() {
+        assertThatCode(() -> DomainAssert.inRange(null, 1, 5, ERROR_CODE, PARAM_NAME, null))
                 .doesNotThrowAnyException();
-        assertThatCode(() -> DomainAssert.nonNegative(0, ERROR_CODE, PARAM_NAME, null))
+        assertThatCode(() -> DomainAssert.inRange(1, 1, 5, ERROR_CODE, PARAM_NAME, null))
                 .doesNotThrowAnyException();
-        assertThatCode(() -> DomainAssert.nonNegative(0.01, ERROR_CODE, PARAM_NAME, null))
+        assertThatCode(() -> DomainAssert.inRange(3, 1, 5, ERROR_CODE, PARAM_NAME, null))
+                .doesNotThrowAnyException();
+        assertThatCode(() -> DomainAssert.inRange(5, 1, 5, ERROR_CODE, PARAM_NAME, null))
+                .doesNotThrowAnyException();
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {0, 6})
+    void inRangeShouldThrowWithDefaultMessageWhenOutOfBounds(int value) {
+        assertThatThrownBy(() -> DomainAssert.inRange(value, 1, 5, ERROR_CODE, PARAM_NAME, null))
+                .isInstanceOf(DomainException.class)
+                .hasMessage("Test field must be in the range [1, 5]; was: " + value + ".")
+                .extracting(ex -> ((DomainException) ex).getErrorCode())
+                .isEqualTo(ERROR_CODE);
+    }
+
+    @Test
+    void inRangeShouldThrowWithCustomMessageWhenProvided() {
+        assertThatThrownBy(() -> DomainAssert.inRange(6, 1, 5, ERROR_CODE, PARAM_NAME, "Custom range error"))
+                .isInstanceOf(DomainException.class)
+                .hasMessage("Custom range error")
+                .extracting(ex -> ((DomainException) ex).getErrorCode())
+                .isEqualTo(ERROR_CODE);
+    }
+
+    @Test
+    void greaterThanOrEqualsShouldNotThrowWhenNullOrAtLeastExpected() {
+        assertThatCode(() -> DomainAssert.greaterThanOrEquals(null, 3, ERROR_CODE, PARAM_NAME, null))
+                .doesNotThrowAnyException();
+        assertThatCode(() -> DomainAssert.greaterThanOrEquals(3, 3, ERROR_CODE, PARAM_NAME, null))
+                .doesNotThrowAnyException();
+        assertThatCode(() -> DomainAssert.greaterThanOrEquals(4, 3, ERROR_CODE, PARAM_NAME, null))
                 .doesNotThrowAnyException();
     }
 
     @Test
-    void nonNegativeShouldThrowWithDefaultMessageWhenNegative() {
-        assertThatThrownBy(() -> DomainAssert.nonNegative(-1, ERROR_CODE, PARAM_NAME, null))
+    void greaterThanOrEqualsShouldThrowWhenLessThanExpected() {
+        assertThatThrownBy(() -> DomainAssert.greaterThanOrEquals(2, 3, ERROR_CODE, PARAM_NAME, null))
                 .isInstanceOf(DomainException.class)
-                .hasMessage("Test field must be a non-negative number; was: -1.")
+                .hasMessage("Test field must be greater than or equal to 3; was: 2.")
+                .extracting(ex -> ((DomainException) ex).getErrorCode())
+                .isEqualTo(ERROR_CODE);
+    }
+
+    @Test
+    void greaterThanOrEqualsShouldThrowWithCustomMessageWhenProvided() {
+        assertThatThrownBy(() -> DomainAssert.greaterThanOrEquals(2, 3, ERROR_CODE, PARAM_NAME, "Custom gte error"))
+                .isInstanceOf(DomainException.class)
+                .hasMessage("Custom gte error")
+                .extracting(ex -> ((DomainException) ex).getErrorCode())
+                .isEqualTo(ERROR_CODE);
+    }
+
+    @Test
+    void lessThanOrEqualsShouldNotThrowWhenNullOrAtMostExpected() {
+        assertThatCode(() -> DomainAssert.lessThanOrEquals(null, 3, ERROR_CODE, PARAM_NAME, null))
+                .doesNotThrowAnyException();
+        assertThatCode(() -> DomainAssert.lessThanOrEquals(3, 3, ERROR_CODE, PARAM_NAME, null))
+                .doesNotThrowAnyException();
+        assertThatCode(() -> DomainAssert.lessThanOrEquals(2, 3, ERROR_CODE, PARAM_NAME, null))
+                .doesNotThrowAnyException();
+    }
+
+    @Test
+    void lessThanOrEqualsShouldThrowWhenGreaterThanExpected() {
+        assertThatThrownBy(() -> DomainAssert.lessThanOrEquals(4, 3, ERROR_CODE, PARAM_NAME, null))
+                .isInstanceOf(DomainException.class)
+                .hasMessage("Test field must be less than or equal to 3; was: 4.")
+                .extracting(ex -> ((DomainException) ex).getErrorCode())
+                .isEqualTo(ERROR_CODE);
+    }
+
+    @Test
+    void lessThanOrEqualsShouldThrowWithCustomMessageWhenProvided() {
+        assertThatThrownBy(() -> DomainAssert.lessThanOrEquals(4, 3, ERROR_CODE, PARAM_NAME, "Custom lte error"))
+                .isInstanceOf(DomainException.class)
+                .hasMessage("Custom lte error")
+                .extracting(ex -> ((DomainException) ex).getErrorCode())
+                .isEqualTo(ERROR_CODE);
+    }
+
+    @ParameterizedTest
+    @MethodSource("nonNegativeValues")
+    void nonNegativeShouldNotThrowWhenNullOrNonNegative(Number value) {
+        assertThatCode(() -> DomainAssert.nonNegative(value, ERROR_CODE, PARAM_NAME, null))
+                .doesNotThrowAnyException();
+    }
+
+    @ParameterizedTest
+    @MethodSource("negativeValues")
+    void nonNegativeShouldThrowWithDefaultMessageWhenNegative(Number value) {
+        assertThatThrownBy(() -> DomainAssert.nonNegative(value, ERROR_CODE, PARAM_NAME, null))
+                .isInstanceOf(DomainException.class)
+                .hasMessage("Test field must be a non-negative number; was: " + value + ".")
                 .extracting(ex -> ((DomainException) ex).getErrorCode())
                 .isEqualTo(ERROR_CODE);
     }
@@ -190,22 +280,19 @@ class DomainAssertTests {
                 .isEqualTo(ERROR_CODE);
     }
 
-    @Test
-    void positiveShouldNotThrowWhenNullOrPositive() {
-        assertThatCode(() -> DomainAssert.positive(null, ERROR_CODE, PARAM_NAME, null))
-                .doesNotThrowAnyException();
-        assertThatCode(() -> DomainAssert.positive(0.01, ERROR_CODE, PARAM_NAME, null))
+    @ParameterizedTest
+    @MethodSource("positiveValues")
+    void positiveShouldNotThrowWhenNullOrPositive(Number value) {
+        assertThatCode(() -> DomainAssert.positive(value, ERROR_CODE, PARAM_NAME, null))
                 .doesNotThrowAnyException();
     }
 
     @ParameterizedTest
-    @ValueSource(ints = {0, -1})
-    void positiveShouldThrowWithDefaultMessageWhenZeroOrNegative(int value) {
-        String expectedMessage = "Test field must be a positive number; was: " + value + ".";
-
+    @MethodSource("nonPositiveValues")
+    void positiveShouldThrowWithDefaultMessageWhenZeroOrNegative(Number value) {
         assertThatThrownBy(() -> DomainAssert.positive(value, ERROR_CODE, PARAM_NAME, null))
                 .isInstanceOf(DomainException.class)
-                .hasMessage(expectedMessage)
+                .hasMessage("Test field must be a positive number; was: " + value + ".")
                 .extracting(ex -> ((DomainException) ex).getErrorCode())
                 .isEqualTo(ERROR_CODE);
     }
@@ -217,5 +304,29 @@ class DomainAssertTests {
                 .hasMessage("Custom positive error")
                 .extracting(ex -> ((DomainException) ex).getErrorCode())
                 .isEqualTo(ERROR_CODE);
+    }
+
+    private static Stream<Number> nonNegativeValues() {
+        return Stream.of(null, 0, 0.01, BigInteger.ONE, BigDecimal.ZERO);
+    }
+
+    private static Stream<Number> negativeValues() {
+        return Stream.of(
+                -1,
+                -0.5,
+                BigInteger.valueOf(-2),
+                new BigDecimal("-0.01"),
+                Double.NaN,
+                Double.POSITIVE_INFINITY,
+                Float.NaN);
+    }
+
+    private static Stream<Number> positiveValues() {
+        return Stream.of(null, 1, 0.01, BigInteger.ONE, new BigDecimal("0.01"));
+    }
+
+    private static Stream<Number> nonPositiveValues() {
+        return Stream.of(
+                0, -1, -0.5, BigInteger.ZERO, new BigDecimal("-0.01"), Double.NaN, Double.POSITIVE_INFINITY, Float.NaN);
     }
 }
