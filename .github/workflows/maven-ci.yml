@@ -4,6 +4,7 @@ on:
   push:
     branches: ["main"]
   pull_request:
+    branches: ["main", "dev"]
 
 permissions:
   contents: read
@@ -14,14 +15,14 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Set up JDK 25
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v6
         with:
           distribution: "temurin"
           java-version: "25"
           cache: maven
 
       - name: Build with Maven wrapper
-        run: ./mvnw -B verify -DskipTests -f pom.xml
+        run: ./mvnw -B verify -f pom.xml
