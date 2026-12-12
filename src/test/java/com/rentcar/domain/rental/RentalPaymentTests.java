@@ -52,11 +52,7 @@ class RentalPaymentTests {
                 new MonetaryAmount(new BigDecimal("49.99")),
                 VehicleStatus.AVAILABLE);
         var reservation = new RentalReservation(
-                RentalPackage.DAILY,
-                LocalDate.of(2026, 12, 10),
-                LocalDate.of(2026, 12, 14),
-                customer,
-                vehicle);
+                RentalPackage.DAILY, LocalDate.of(2026, 12, 10), LocalDate.of(2026, 12, 14), customer, vehicle);
         reservation.confirm();
 
         return reservation.signContract(new MonetaryAmount(new BigDecimal("200.00")), VALID_DATE_SIGNED);

@@ -147,8 +147,8 @@ class RentalReservationTests {
         var customer = createValidCustomer();
         var vehicle = createValidVehicle();
 
-        assertThatThrownBy(
-                        () -> new RentalReservation(RentalPackage.DAILY, VALID_START_DATE, beforeStart, customer, vehicle))
+        assertThatThrownBy(() ->
+                        new RentalReservation(RentalPackage.DAILY, VALID_START_DATE, beforeStart, customer, vehicle))
                 .isInstanceOf(DomainException.class)
                 .extracting(ex -> ((DomainException) ex).getErrorCode())
                 .isEqualTo(RentalReservationErrorCode.INVALID_RENTAL_END_DATE);
@@ -158,8 +158,8 @@ class RentalReservationTests {
     void constructorShouldThrowWhenCustomerIsNull() {
         var vehicle = createValidVehicle();
 
-        assertThatThrownBy(
-                        () -> new RentalReservation(RentalPackage.DAILY, VALID_START_DATE, VALID_END_DATE, null, vehicle))
+        assertThatThrownBy(() ->
+                        new RentalReservation(RentalPackage.DAILY, VALID_START_DATE, VALID_END_DATE, null, vehicle))
                 .isInstanceOf(DomainException.class)
                 .extracting(ex -> ((DomainException) ex).getErrorCode())
                 .isEqualTo(RentalReservationErrorCode.INVALID_CUSTOMER);
@@ -169,8 +169,8 @@ class RentalReservationTests {
     void constructorShouldThrowWhenVehicleIsNull() {
         var customer = createValidCustomer();
 
-        assertThatThrownBy(
-                        () -> new RentalReservation(RentalPackage.DAILY, VALID_START_DATE, VALID_END_DATE, customer, null))
+        assertThatThrownBy(() ->
+                        new RentalReservation(RentalPackage.DAILY, VALID_START_DATE, VALID_END_DATE, customer, null))
                 .isInstanceOf(DomainException.class)
                 .extracting(ex -> ((DomainException) ex).getErrorCode())
                 .isEqualTo(RentalReservationErrorCode.INVALID_VEHICLE);

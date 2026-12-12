@@ -50,8 +50,8 @@ class RentalContractTests {
                 new MonetaryAmount(new BigDecimal("49.99")),
                 VehicleStatus.AVAILABLE);
 
-        var reservation = new RentalReservation(
-                RentalPackage.DAILY, VALID_START_DATE, VALID_END_DATE, customer, vehicle);
+        var reservation =
+                new RentalReservation(RentalPackage.DAILY, VALID_START_DATE, VALID_END_DATE, customer, vehicle);
         reservation.confirm();
 
         return reservation;
