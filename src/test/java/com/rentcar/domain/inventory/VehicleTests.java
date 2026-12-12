@@ -9,7 +9,10 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.NullAndEmptySource;
 import org.junit.jupiter.params.provider.ValueSource;
 
+import com.rentcar.domain.organization.Agency;
+import com.rentcar.domain.shared.Address;
 import com.rentcar.domain.shared.MonetaryAmount;
+import com.rentcar.domain.shared.PhoneNumber;
 import com.rentcar.domain.shared.exceptions.DomainException;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -632,5 +635,40 @@ class VehicleTests {
 
         // Act & Assert
         assertThatThrownBy(vehicleList::clear).isInstanceOf(UnsupportedOperationException.class);
+    }
+
+    @Test
+    void setAgencyShouldSyncBidirectionalAssociation() {
+        // Arrange
+        var vehicle = createValidVehicle();
+        var address = new Address("FR", "Paris", "10 Rue de Rivoli", "75001", null);
+        var phone = PhoneNumber.of("+33142685500");
+        var agency1 = new Agency("Paris Center", address, phone);
+        var agency2 = new Agency("Lyon Part-Dieu", address, phone);
+
+        assertThat(vehicle.getAgency()).isNull();
+
+        // Act: assign to agency1
+        vehicle.setAgency(agency1);
+        vehicle.setAgency(agency1); // idempotent
+
+        // Assert
+        assertThat(vehicle.getAgency()).isSameAs(agency1);
+        assertThat(agency1.getVehicles()).containsExactly(vehicle);
+
+        // Act: reassign to agency2
+        vehicle.setAgency(agency2);
+
+        // Assert
+        assertThat(vehicle.getAgency()).isSameAs(agency2);
+        assertThat(agency1.getVehicles()).isEmpty();
+        assertThat(agency2.getVehicles()).containsExactly(vehicle);
+
+        // Act: unassign
+        vehicle.setAgency(null);
+
+        // Assert
+        assertThat(vehicle.getAgency()).isNull();
+        assertThat(agency2.getVehicles()).isEmpty();
     }
 }

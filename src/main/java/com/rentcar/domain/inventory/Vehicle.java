@@ -21,6 +21,7 @@ import jakarta.persistence.Enumerated;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.Index;
 import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
 import jakarta.persistence.OneToMany;
 import jakarta.persistence.OrderBy;
 import jakarta.persistence.Table;
@@ -32,6 +33,7 @@ import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 
+import com.rentcar.domain.organization.Agency;
 import com.rentcar.domain.shared.AuditableEntity;
 import com.rentcar.domain.shared.DomainAssert;
 import com.rentcar.domain.shared.MonetaryAmount;
@@ -106,6 +108,10 @@ public class Vehicle extends AuditableEntity {
 
     @Column(length = VehicleConstraint.PARKING_LOCATION_MAX_LENGTH)
     private @Nullable String parkingLocation;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "agency_id")
+    private @Nullable Agency agency;
 
     @Column(length = VehicleImage.LOCATION_MAX_LENGTH)
     private @Nullable String featuredImageLocation;
@@ -206,6 +212,23 @@ public class Vehicle extends AuditableEntity {
                 null);
 
         this.parkingLocation = trimmed;
+    }
+
+    public void setAgency(@Nullable Agency agency) {
+        if (this.agency == agency) {
+            return;
+        }
+
+        @Nullable Agency previous = this.agency;
+        this.agency = agency;
+
+        if (previous != null) {
+            previous.removeVehicle(this);
+        }
+
+        if (agency != null) {
+            agency.addVehicle(this);
+        }
     }
 
     public void setFeaturedImageLocation(String imageLocation) {
