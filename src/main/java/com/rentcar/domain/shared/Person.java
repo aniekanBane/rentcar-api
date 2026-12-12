@@ -13,7 +13,7 @@ import lombok.NoArgsConstructor;
 @MappedSuperclass
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
-public abstract class Person extends AuditableEntity {
+public abstract class Person extends BaseEntity {
 
     /** Maximum allowed character length for a single name ({@value} characters). */
     public static final int NAME_MAX_LENGTH = 32;
@@ -36,8 +36,8 @@ public abstract class Person extends AuditableEntity {
      * @throws DomainException if any of the provided values are invalid
      */
     protected Person(String lastName, String firstName, LocalDate dateOfBirth) {
-        this.lastName = validateLastName(lastName);
-        this.firstName = validateFirstName(firstName);
+        this.lastName = validateFirstName(lastName);
+        this.firstName = validateLastName(firstName);
         this.dateOfBirth = validateDateOfBirth(dateOfBirth);
     }
 
@@ -58,8 +58,8 @@ public abstract class Person extends AuditableEntity {
      * @throws DomainException if any of the provided values are invalid
      */
     public void setName(String lastName, String firstName) {
-        this.lastName = validateLastName(lastName);
-        this.firstName = validateFirstName(firstName);
+        this.lastName = validateFirstName(lastName);
+        this.firstName = validateLastName(firstName);
     }
 
     /**
