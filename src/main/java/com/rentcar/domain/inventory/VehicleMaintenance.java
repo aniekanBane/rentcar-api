@@ -16,7 +16,7 @@ import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 
-import com.rentcar.domain.shared.BaseEntity;
+import com.rentcar.domain.shared.AuditableEntity;
 import com.rentcar.domain.shared.DomainAssert;
 import com.rentcar.domain.shared.exceptions.DomainException;
 
@@ -31,7 +31,7 @@ import com.rentcar.domain.shared.exceptions.DomainException;
         })
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
-public class VehicleMaintenance extends BaseEntity {
+public class VehicleMaintenance extends AuditableEntity {
 
     public static final int DESCRIPTION_MAX_LENGTH = 1024;
 
