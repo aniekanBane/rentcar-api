@@ -46,7 +46,8 @@ import com.rentcar.utils.StringUtil;
         name = "vehicles",
         uniqueConstraints = {
             @UniqueConstraint(name = "uk_vehicles_vin", columnNames = "vin"),
-            @UniqueConstraint(name = "uk_vehicles_registration_number", columnNames = "registration_number")
+            @UniqueConstraint(name = "uk_vehicles_registration_number", columnNames = "registration_number"),
+            @UniqueConstraint(name = "uk_vehicles_parking_location", columnNames = "parking_location")
         },
         indexes = {
             @Index(name = "ix_vehicles_make", columnList = "make"),
@@ -212,6 +213,10 @@ public class Vehicle extends AuditableEntity {
                 null);
 
         this.parkingLocation = trimmed;
+    }
+
+    public @Nullable UUID getAgencyId() {
+        return this.agency != null ? this.agency.getId() : null;
     }
 
     public void setAgency(@Nullable Agency agency) {

@@ -14,5 +14,6 @@ public final class VehicleConstraint {
     public static final int COLOR_MAX_LENGTH = 32;
     public static final int YEAR_MIN_VALUE = 1886;
     public static final int PARKING_LOCATION_MAX_LENGTH = 6;
-    public static final int IMAGES_MAX_COUNT = 7;
+    public static final int IMAGES_MAX_COUNT = 8;
+    public static final int IMAGES_MIN_COUNT = 1;
 }
