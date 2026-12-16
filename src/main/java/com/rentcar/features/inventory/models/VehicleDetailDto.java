@@ -1,4 +1,4 @@
-package com.rentcar.application.services.inventory;
+package com.rentcar.features.inventory.models;
 
 import java.time.Instant;
 import java.util.List;

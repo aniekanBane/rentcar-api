@@ -1,7 +1,7 @@
-package com.rentcar.application.services.inventory;
+package com.rentcar.features.inventory;
 
-import java.math.BigDecimal;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -15,14 +15,15 @@ import com.rentcar.application.exceptions.ConflictException;
 import com.rentcar.application.exceptions.NotFoundException;
 import com.rentcar.application.exceptions.RuleViolationException;
 import com.rentcar.domain.inventory.Vehicle;
-import com.rentcar.domain.inventory.VehicleCategory;
 import com.rentcar.domain.inventory.VehicleErrorCode;
 import com.rentcar.domain.inventory.VehicleStatus;
 import com.rentcar.domain.organization.Agency;
 import com.rentcar.domain.shared.Address;
-import com.rentcar.domain.shared.MonetaryAmount;
 import com.rentcar.domain.shared.PhoneNumber;
 import com.rentcar.domain.shared.exceptions.DomainException;
+import com.rentcar.features.inventory.services.InventoryErrorCode;
+import com.rentcar.features.inventory.services.InventoryServiceImpl;
+import com.rentcar.objectfactories.InventoryTestFactory;
 import com.rentcar.persistence.repositories.AgencyRepository;
 import com.rentcar.persistence.repositories.VehicleRepository;
 
@@ -38,14 +39,6 @@ import static org.mockito.Mockito.when;
 @ExtendWith(MockitoExtension.class)
 class InventoryServiceImplTests {
 
-    private static final String VALID_VIN = "1HGCM82633A004352";
-    private static final String VALID_REG = "AB-123-CD";
-    private static final MonetaryAmount DAILY_RATE = new MonetaryAmount(new BigDecimal("49.99"));
-    private static final AddVehicleImageCommand PRIMARY_IMAGE =
-            new AddVehicleImageCommand(true, "https://cdn.example.com/car-1.jpg", "Front view");
-    private static final AddVehicleImageCommand SECONDARY_IMAGE =
-            new AddVehicleImageCommand(false, "https://cdn.example.com/car-2.jpg", "Side view");
-
     @Mock
     private VehicleRepository vehicleRepository;
 
@@ -54,24 +47,6 @@ class InventoryServiceImplTests {
 
     @InjectMocks
     private InventoryServiceImpl inventoryService;
-
-    private static RegisterVehicleCommand validCommand(
-            String vin, String parkingLocation, UUID agencyId, List<AddVehicleImageCommand> images) {
-        return new RegisterVehicleCommand(
-                vin,
-                VALID_REG,
-                "Toyota",
-                "Corolla",
-                "Silver",
-                2023,
-                VehicleCategory.SEDAN,
-                DAILY_RATE,
-                15000.0,
-                45.0,
-                parkingLocation,
-                agencyId,
-                images);
-    }
 
     @Test
     void registerVehicleShouldThrowNullPointerExceptionWhenCommandIsNull() {
@@ -82,7 +57,9 @@ class InventoryServiceImplTests {
 
     @Test
     void registerVehicleShouldPropagateDomainExceptionWhenVinIsInvalid() {
-        var command = validCommand("INVALID", "A-01", null, List.of(PRIMARY_IMAGE));
+        var command = InventoryTestFactory.validRegisterVehicleCommand().toBuilder()
+                .vin("INVALID")
+                .build();
 
         assertThatThrownBy(() -> inventoryService.registerVehicle(command))
                 .isInstanceOf(DomainException.class)
@@ -94,7 +71,9 @@ class InventoryServiceImplTests {
 
     @Test
     void registerVehicleShouldThrowRuleViolationWhenImagesEmpty() {
-        var command = validCommand(VALID_VIN, "A-01", null, List.of());
+        var command = InventoryTestFactory.validRegisterVehicleCommand().toBuilder()
+                .images(List.of())
+                .build();
 
         assertThatThrownBy(() -> inventoryService.registerVehicle(command))
                 .isInstanceOf(RuleViolationException.class)
@@ -106,8 +85,11 @@ class InventoryServiceImplTests {
 
     @Test
     void registerVehicleShouldThrowRuleViolationWhenMultiplePrimaryImagesProvided() {
-        var secondPrimary = new AddVehicleImageCommand(true, "https://cdn.example.com/car-3.jpg", "Rear");
-        var command = validCommand(VALID_VIN, "A-01", null, List.of(PRIMARY_IMAGE, secondPrimary));
+        var firstPrimary = InventoryTestFactory.primaryAddVehicleImageCommand();
+        var secondPrimary = InventoryTestFactory.primaryAddVehicleImageCommand();
+        var command = InventoryTestFactory.validRegisterVehicleCommand().toBuilder()
+                .images(List.of(firstPrimary, secondPrimary))
+                .build();
 
         assertThatThrownBy(() -> inventoryService.registerVehicle(command))
                 .isInstanceOf(RuleViolationException.class)
@@ -119,8 +101,11 @@ class InventoryServiceImplTests {
 
     @Test
     void registerVehicleShouldThrowConflictWhenVinAlreadyExists() {
-        var command = validCommand("  1hgcm82633a004352 ", "A-01", null, List.of(PRIMARY_IMAGE));
-        when(vehicleRepository.existsByVin(VALID_VIN)).thenReturn(true);
+        var base = InventoryTestFactory.validRegisterVehicleCommand();
+        var command = base.toBuilder()
+                .vin("  " + base.vin().toLowerCase(Locale.ROOT) + " ")
+                .build();
+        when(vehicleRepository.existsByVin(base.vin())).thenReturn(true);
 
         assertThatThrownBy(() -> inventoryService.registerVehicle(command))
                 .isInstanceOf(ConflictException.class)
@@ -133,9 +118,10 @@ class InventoryServiceImplTests {
 
     @Test
     void registerVehicleShouldThrowConflictWhenRegistrationNumberAlreadyExists() {
-        var command = validCommand(VALID_VIN, "A-01", null, List.of(PRIMARY_IMAGE));
-        when(vehicleRepository.existsByVin(VALID_VIN)).thenReturn(false);
-        when(vehicleRepository.existsByRegistrationNumber(VALID_REG)).thenReturn(true);
+        var command = InventoryTestFactory.validRegisterVehicleCommand();
+        when(vehicleRepository.existsByVin(command.vin())).thenReturn(false);
+        when(vehicleRepository.existsByRegistrationNumber(command.registrationNumber()))
+                .thenReturn(true);
 
         assertThatThrownBy(() -> inventoryService.registerVehicle(command))
                 .isInstanceOf(ConflictException.class)
@@ -148,9 +134,12 @@ class InventoryServiceImplTests {
 
     @Test
     void registerVehicleShouldThrowConflictWhenParkingLocationAlreadyExists() {
-        var command = validCommand(VALID_VIN, "  A-01 ", null, List.of(PRIMARY_IMAGE));
-        when(vehicleRepository.existsByVin(VALID_VIN)).thenReturn(false);
-        when(vehicleRepository.existsByRegistrationNumber(VALID_REG)).thenReturn(false);
+        var command = InventoryTestFactory.validRegisterVehicleCommand().toBuilder()
+                .parkingLocation("  A-01 ")
+                .build();
+        when(vehicleRepository.existsByVin(command.vin())).thenReturn(false);
+        when(vehicleRepository.existsByRegistrationNumber(command.registrationNumber()))
+                .thenReturn(false);
         when(vehicleRepository.existsByParkingLocation("A-01")).thenReturn(true);
 
         assertThatThrownBy(() -> inventoryService.registerVehicle(command))
@@ -164,9 +153,12 @@ class InventoryServiceImplTests {
 
     @Test
     void registerVehicleShouldSkipParkingLocationCheckWhenBlankOrNull() {
-        var command = validCommand(VALID_VIN, "   ", null, List.of(PRIMARY_IMAGE));
-        when(vehicleRepository.existsByVin(VALID_VIN)).thenReturn(false);
-        when(vehicleRepository.existsByRegistrationNumber(VALID_REG)).thenReturn(false);
+        var command = InventoryTestFactory.validRegisterVehicleCommand().toBuilder()
+                .parkingLocation("   ")
+                .build();
+        when(vehicleRepository.existsByVin(command.vin())).thenReturn(false);
+        when(vehicleRepository.existsByRegistrationNumber(command.registrationNumber()))
+                .thenReturn(false);
         when(vehicleRepository.save(any(Vehicle.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
         var result = inventoryService.registerVehicle(command);
@@ -178,9 +170,12 @@ class InventoryServiceImplTests {
     @Test
     void registerVehicleShouldThrowNotFoundWhenAgencyDoesNotExist() {
         var agencyId = UUID.randomUUID();
-        var command = validCommand(VALID_VIN, "A-01", agencyId, List.of(PRIMARY_IMAGE));
-        when(vehicleRepository.existsByVin(VALID_VIN)).thenReturn(false);
-        when(vehicleRepository.existsByRegistrationNumber(VALID_REG)).thenReturn(false);
+        var command = InventoryTestFactory.validRegisterVehicleCommand(agencyId).toBuilder()
+                .parkingLocation("A-01")
+                .build();
+        when(vehicleRepository.existsByVin(command.vin())).thenReturn(false);
+        when(vehicleRepository.existsByRegistrationNumber(command.registrationNumber()))
+                .thenReturn(false);
         when(vehicleRepository.existsByParkingLocation("A-01")).thenReturn(false);
         when(agencyRepository.findById(agencyId)).thenReturn(Optional.empty());
 
@@ -199,20 +194,26 @@ class InventoryServiceImplTests {
                 "Downtown Branch",
                 new Address("FR", "Paris", "123 Main St", "75001", "Ile-de-France"),
                 new PhoneNumber("+33123456789"));
-        var command = validCommand(VALID_VIN, "A-01", agencyId, List.of(SECONDARY_IMAGE, PRIMARY_IMAGE));
+        var primaryImage = InventoryTestFactory.primaryAddVehicleImageCommand();
+        var secondaryImage = InventoryTestFactory.addVehicleImageCommand();
+        var command = InventoryTestFactory.validRegisterVehicleCommand(agencyId).toBuilder()
+                .parkingLocation("A-01")
+                .images(List.of(secondaryImage, primaryImage))
+                .build();
 
-        when(vehicleRepository.existsByVin(VALID_VIN)).thenReturn(false);
-        when(vehicleRepository.existsByRegistrationNumber(VALID_REG)).thenReturn(false);
+        when(vehicleRepository.existsByVin(command.vin())).thenReturn(false);
+        when(vehicleRepository.existsByRegistrationNumber(command.registrationNumber()))
+                .thenReturn(false);
         when(vehicleRepository.existsByParkingLocation("A-01")).thenReturn(false);
         when(agencyRepository.findById(agencyId)).thenReturn(Optional.of(agency));
         when(vehicleRepository.save(any(Vehicle.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
         var result = inventoryService.registerVehicle(command);
 
-        assertThat(result.vin()).isEqualTo(VALID_VIN);
+        assertThat(result.vin()).isEqualTo(command.vin());
         assertThat(result.status()).isEqualTo(VehicleStatus.AVAILABLE);
         assertThat(result.agencyName()).isEqualTo("Downtown Branch");
-        assertThat(result.featuredImageLocation()).isEqualTo(PRIMARY_IMAGE.location());
+        assertThat(result.featuredImageLocation()).isEqualTo(primaryImage.location());
         assertThat(result.images()).hasSize(2);
     }
 }

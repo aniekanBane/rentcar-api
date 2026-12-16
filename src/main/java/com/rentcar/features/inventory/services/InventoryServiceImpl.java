@@ -1,4 +1,4 @@
-package com.rentcar.application.services.inventory;
+package com.rentcar.features.inventory.services;
 
 import java.util.Objects;
 
@@ -12,6 +12,9 @@ import com.rentcar.domain.inventory.Vehicle;
 import com.rentcar.domain.inventory.VehicleConstraint;
 import com.rentcar.domain.inventory.VehicleImage;
 import com.rentcar.domain.inventory.VehicleStatus;
+import com.rentcar.features.inventory.InventoryMapper;
+import com.rentcar.features.inventory.models.RegisterVehicleCommand;
+import com.rentcar.features.inventory.models.VehicleDetailDto;
 import com.rentcar.persistence.repositories.AgencyRepository;
 import com.rentcar.persistence.repositories.VehicleRepository;
 import com.rentcar.utils.StringUtil;

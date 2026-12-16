@@ -1,7 +1,7 @@
-package com.rentcar.application.services.inventory;
+package com.rentcar.features.inventory;
 
-import java.math.BigDecimal;
 import java.util.List;
+import java.util.Locale;
 import java.util.UUID;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -14,12 +14,13 @@ import org.springframework.transaction.support.TransactionTemplate;
 import com.rentcar.TestcontainersConfiguration;
 import com.rentcar.application.exceptions.ConflictException;
 import com.rentcar.application.exceptions.NotFoundException;
-import com.rentcar.domain.inventory.VehicleCategory;
 import com.rentcar.domain.inventory.VehicleStatus;
 import com.rentcar.domain.organization.Agency;
 import com.rentcar.domain.shared.Address;
-import com.rentcar.domain.shared.MonetaryAmount;
 import com.rentcar.domain.shared.PhoneNumber;
+import com.rentcar.features.inventory.services.InventoryErrorCode;
+import com.rentcar.features.inventory.services.InventoryService;
+import com.rentcar.objectfactories.InventoryTestFactory;
 import com.rentcar.persistence.repositories.AgencyRepository;
 import com.rentcar.persistence.repositories.VehicleRepository;
 
@@ -30,16 +31,6 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 @SpringBootTest
 @Import(TestcontainersConfiguration.class)
 class InventoryServiceIntegrationTests {
-
-    private static final String VIN_1 = "1HGCM82633A004352";
-    private static final String VIN_2 = "2HGCM82633A004353";
-    private static final String REG_1 = "AB-123-CD";
-    private static final String REG_2 = "EF-456-GH";
-    private static final MonetaryAmount DAILY_RATE = new MonetaryAmount(new BigDecimal("59.99"));
-    private static final AddVehicleImageCommand IMAGE_1 =
-            new AddVehicleImageCommand(false, "https://cdn.example.com/1.jpg", "Side");
-    private static final AddVehicleImageCommand IMAGE_2 =
-            new AddVehicleImageCommand(true, "https://cdn.example.com/2.jpg", "Front");
 
     @Autowired
     private InventoryService inventoryService;
@@ -69,38 +60,33 @@ class InventoryServiceIntegrationTests {
     @Test
     void registerVehicleShouldPersistVehicleImagesAgencyAndAuditFields() {
         var agency = persistAgency();
-        var command = new RegisterVehicleCommand(
-                "  1hgcm82633a004352 ",
-                "  ab-123-cd ",
-                "Toyota",
-                "Corolla",
-                "Silver",
-                2023,
-                VehicleCategory.SEDAN,
-                DAILY_RATE,
-                1200.5,
-                50.0,
-                "A-01",
-                agency.getId(),
-                List.of(IMAGE_1, IMAGE_2));
+        var base = InventoryTestFactory.validRegisterVehicleCommand(agency.getId());
+        var secondaryImage = InventoryTestFactory.addVehicleImageCommand();
+        var primaryImage = InventoryTestFactory.primaryAddVehicleImageCommand();
+        var command = base.toBuilder()
+                .vin("  " + base.vin().toLowerCase(Locale.ROOT) + " ")
+                .registrationNumber("  " + base.registrationNumber().toLowerCase(Locale.ROOT) + " ")
+                .parkingLocation("A-01")
+                .images(List.of(secondaryImage, primaryImage))
+                .build();
 
         var result = inventoryService.registerVehicle(command);
 
         assertThat(result.vehicleId()).isNotNull();
-        assertThat(result.vin()).isEqualTo(VIN_1);
-        assertThat(result.registrationNumber()).isEqualTo(REG_1);
+        assertThat(result.vin()).isEqualTo(base.vin());
+        assertThat(result.registrationNumber()).isEqualTo(base.registrationNumber());
         assertThat(result.status()).isEqualTo(VehicleStatus.AVAILABLE);
         assertThat(result.agencyId()).isEqualTo(agency.getId());
         assertThat(result.agencyName()).isEqualTo("Airport Branch");
-        assertThat(result.featuredImageLocation()).isEqualTo(IMAGE_2.location());
+        assertThat(result.featuredImageLocation()).isEqualTo(primaryImage.location());
         assertThat(result.images()).hasSize(2);
         assertThat(result.createdAt()).isNotNull();
         assertThat(result.lastModifiedAt()).isNotNull();
 
         transactionTemplate.executeWithoutResult(status -> {
             var persisted = vehicleRepository.findById(result.vehicleId()).orElseThrow();
-            assertThat(persisted.getVin()).isEqualTo(VIN_1);
-            assertThat(persisted.getRegistrationNumber()).isEqualTo(REG_1);
+            assertThat(persisted.getVin()).isEqualTo(base.vin());
+            assertThat(persisted.getRegistrationNumber()).isEqualTo(base.registrationNumber());
             assertThat(persisted.getParkingLocation()).isEqualTo("A-01");
             assertThat(persisted.getAgency()).isNotNull();
             assertThat(persisted.getAgency().getId()).isEqualTo(agency.getId());
@@ -110,35 +96,12 @@ class InventoryServiceIntegrationTests {
 
     @Test
     void registerVehicleShouldRejectDuplicateVinAndPreserveExistingRecord() {
-        inventoryService.registerVehicle(new RegisterVehicleCommand(
-                VIN_1,
-                REG_1,
-                "Toyota",
-                "Corolla",
-                "Silver",
-                2023,
-                VehicleCategory.SEDAN,
-                DAILY_RATE,
-                null,
-                null,
-                "A-01",
-                null,
-                List.of(IMAGE_2)));
+        var existing = InventoryTestFactory.validRegisterVehicleCommand();
+        inventoryService.registerVehicle(existing);
 
-        var duplicateVinCommand = new RegisterVehicleCommand(
-                VIN_1,
-                REG_2,
-                "Honda",
-                "Civic",
-                "Black",
-                2024,
-                VehicleCategory.CITY_CAR,
-                DAILY_RATE,
-                null,
-                null,
-                "A-02",
-                null,
-                List.of(IMAGE_2));
+        var duplicateVinCommand = InventoryTestFactory.validRegisterVehicleCommand().toBuilder()
+                .vin(existing.vin())
+                .build();
 
         assertThatThrownBy(() -> inventoryService.registerVehicle(duplicateVinCommand))
                 .isInstanceOf(ConflictException.class)
@@ -150,20 +113,7 @@ class InventoryServiceIntegrationTests {
 
     @Test
     void registerVehicleShouldNotPersistAnythingWhenAgencyDoesNotExist() {
-        var command = new RegisterVehicleCommand(
-                VIN_1,
-                REG_1,
-                "Toyota",
-                "Corolla",
-                "Silver",
-                2023,
-                VehicleCategory.SEDAN,
-                DAILY_RATE,
-                null,
-                null,
-                "A-01",
-                UUID.randomUUID(),
-                List.of(IMAGE_2));
+        var command = InventoryTestFactory.validRegisterVehicleCommand(UUID.randomUUID());
 
         assertThatThrownBy(() -> inventoryService.registerVehicle(command))
                 .isInstanceOf(NotFoundException.class)
@@ -175,20 +125,7 @@ class InventoryServiceIntegrationTests {
 
     @Test
     void registerVehicleShouldParticipateInSurroundingTransactionAndRollbackOnFailure() {
-        var command = new RegisterVehicleCommand(
-                VIN_2,
-                REG_2,
-                "Renault",
-                "Clio",
-                "Blue",
-                2024,
-                VehicleCategory.CITY_CAR,
-                DAILY_RATE,
-                null,
-                null,
-                "B-01",
-                null,
-                List.of(IMAGE_2));
+        var command = InventoryTestFactory.validRegisterVehicleCommand();
 
         assertThatThrownBy(() -> transactionTemplate.executeWithoutResult(status -> {
                     inventoryService.registerVehicle(command);
@@ -196,7 +133,7 @@ class InventoryServiceIntegrationTests {
                 }))
                 .isInstanceOf(IllegalStateException.class);
 
-        assertThat(vehicleRepository.existsByVin(VIN_2)).isFalse();
+        assertThat(vehicleRepository.existsByVin(command.vin())).isFalse();
         assertThat(vehicleRepository.count()).isZero();
     }
 }

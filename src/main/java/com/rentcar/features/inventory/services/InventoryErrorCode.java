@@ -1,4 +1,4 @@
-package com.rentcar.application.services.inventory;
+package com.rentcar.features.inventory.services;
 
 import lombok.AccessLevel;
 import lombok.NoArgsConstructor;

@@ -1,14 +1,18 @@
-package com.rentcar.application.services.inventory;
+package com.rentcar.features.inventory.models;
 
 import java.util.List;
 import java.util.UUID;
 
 import org.jspecify.annotations.Nullable;
 
+import lombok.Builder;
+
+import com.rentcar.domain.inventory.Vehicle;
 import com.rentcar.domain.inventory.VehicleCategory;
 import com.rentcar.domain.shared.MonetaryAmount;
 
-/** Represents a command to register a new vehicle. */
+/** Represents a command to register a new {@link Vehicle}. */
+@Builder(toBuilder = true)
 public record RegisterVehicleCommand(
         String vin,
         String registrationNumber,
