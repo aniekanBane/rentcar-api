@@ -14,13 +14,17 @@ import org.springframework.transaction.support.TransactionTemplate;
 import com.rentcar.TestcontainersConfiguration;
 import com.rentcar.application.exceptions.ConflictException;
 import com.rentcar.application.exceptions.NotFoundException;
+import com.rentcar.domain.inventory.VehicleCategory;
 import com.rentcar.domain.inventory.VehicleStatus;
 import com.rentcar.domain.organization.Agency;
-import com.rentcar.domain.shared.Address;
-import com.rentcar.domain.shared.PhoneNumber;
+import com.rentcar.domain.shared.MonetaryAmount;
+import com.rentcar.features.inventory.models.VehicleListFilter;
+import com.rentcar.features.inventory.models.VehicleSortBy;
 import com.rentcar.features.inventory.services.InventoryErrorCode;
 import com.rentcar.features.inventory.services.InventoryService;
+import com.rentcar.features.shared.models.PageCriteria;
 import com.rentcar.objectfactories.InventoryTestFactory;
+import com.rentcar.objectfactories.OrganizationTestFactory;
 import com.rentcar.persistence.repositories.AgencyRepository;
 import com.rentcar.persistence.repositories.VehicleRepository;
 
@@ -51,10 +55,7 @@ class InventoryServiceIntegrationTests {
     }
 
     private Agency persistAgency() {
-        return agencyRepository.save(new Agency(
-                "Airport Branch",
-                new Address("FR", "Paris", "1 Airport Rd", "95700", "Val-d'Oise"),
-                new PhoneNumber("+33148621234")));
+        return agencyRepository.save(OrganizationTestFactory.validAgency());
     }
 
     @Test
@@ -77,7 +78,7 @@ class InventoryServiceIntegrationTests {
         assertThat(result.registrationNumber()).isEqualTo(base.registrationNumber());
         assertThat(result.status()).isEqualTo(VehicleStatus.AVAILABLE);
         assertThat(result.agencyId()).isEqualTo(agency.getId());
-        assertThat(result.agencyName()).isEqualTo("Airport Branch");
+        assertThat(result.agencyName()).isEqualTo(agency.getName());
         assertThat(result.featuredImageLocation()).isEqualTo(primaryImage.location());
         assertThat(result.images()).hasSize(2);
         assertThat(result.createdAt()).isNotNull();
@@ -135,5 +136,51 @@ class InventoryServiceIntegrationTests {
 
         assertThat(vehicleRepository.existsByVin(command.vin())).isFalse();
         assertThat(vehicleRepository.count()).isZero();
+    }
+
+    @Test
+    void listVehiclesShouldPaginateSortAndFilterPersistedVehicles() {
+        var agency = agencyRepository.save(OrganizationTestFactory.validAgency());
+
+        for (int i = 0; i < 6; i++) {
+            var cmd = InventoryTestFactory.validRegisterVehicleCommand(agency.getId()).toBuilder()
+                    .make("Toyota")
+                    .model("Model-" + i)
+                    .year(2020 + i)
+                    .category(VehicleCategory.SEDAN)
+                    .dailyRate(MonetaryAmount.valueOf(40 + (i * 10)))
+                    .kilometersDriven(10_000.0 + (i * 5_000))
+                    .build();
+            inventoryService.registerVehicle(cmd);
+        }
+
+        var page1 = inventoryService.listVehicles(
+                new VehicleListFilter(VehicleSortBy.DAILY_RATE_ASC), new PageCriteria(1, 5));
+        var page2 = inventoryService.listVehicles(
+                new VehicleListFilter(VehicleSortBy.DAILY_RATE_ASC), new PageCriteria(2, 5));
+
+        assertThat(page1.getTotalElements()).isEqualTo(6);
+        assertThat(page1.getTotalPages()).isEqualTo(2);
+        assertThat(page1.getContent())
+                .hasSize(5)
+                .extracting(v -> v.getDailyBaseRate().value().intValue())
+                .containsExactly(40, 50, 60, 70, 80);
+        assertThat(page1.getContent().getFirst().getAgency()).isNotNull();
+        assertThat(page1.getContent().getFirst().getAgency().getId()).isEqualTo(agency.getId());
+
+        assertThat(page2.getContent())
+                .hasSize(1)
+                .extracting(v -> v.getDailyBaseRate().value().intValue())
+                .containsExactly(90);
+
+        var filtered = inventoryService.listVehicles(
+                VehicleListFilter.builder()
+                        .sortBy(VehicleSortBy.YEAR_DESC)
+                        .statuses(List.of(VehicleStatus.AVAILABLE))
+                        .minYear(2023)
+                        .build(),
+                new PageCriteria(1, 5));
+
+        assertThat(filtered.getContent()).extracting(v -> v.getYear()).containsExactly(2025, 2024, 2023);
     }
 }

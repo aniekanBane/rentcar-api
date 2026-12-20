@@ -2,6 +2,8 @@ package com.rentcar.features.inventory.services;
 
 import java.util.Objects;
 
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -15,6 +17,10 @@ import com.rentcar.domain.inventory.VehicleStatus;
 import com.rentcar.features.inventory.InventoryMapper;
 import com.rentcar.features.inventory.models.RegisterVehicleCommand;
 import com.rentcar.features.inventory.models.VehicleDetailDto;
+import com.rentcar.features.inventory.models.VehicleListFilter;
+import com.rentcar.features.inventory.models.VehicleSortBy;
+import com.rentcar.features.inventory.models.VehicleSummaryView;
+import com.rentcar.features.shared.models.PageCriteria;
 import com.rentcar.persistence.repositories.AgencyRepository;
 import com.rentcar.persistence.repositories.VehicleRepository;
 import com.rentcar.utils.StringUtil;
@@ -104,5 +110,32 @@ public class InventoryServiceImpl implements InventoryService {
         vehicle = vehicleRepository.save(vehicle);
 
         return InventoryMapper.toVehicleDetailDto(vehicle);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Page<VehicleSummaryView> listVehicles(VehicleListFilter filter, PageCriteria pageCriteria) {
+        Objects.requireNonNull(filter, "filter must not be null");
+        Objects.requireNonNull(pageCriteria, "pageCriteria must not be null");
+
+        var sortBy = mapSort(filter.sortBy());
+        var pageable = pageCriteria.toPageable(sortBy);
+
+        return vehicleRepository.findBy(
+                VehicleSpecification.matches(filter),
+                q -> q.as(VehicleSummaryView.class).page(pageable));
+    }
+
+    @SuppressWarnings("null")
+    private Sort mapSort(VehicleSortBy sortBy) {
+        return switch (sortBy) {
+            case DAILY_RATE_ASC -> Sort.by(Vehicle::getDailyBaseRate).ascending();
+            case DAILY_RATE_DESC -> Sort.by(Vehicle::getDailyBaseRate).descending();
+            case YEAR_ASC -> Sort.by(Vehicle::getYear).ascending();
+            case YEAR_DESC -> Sort.by(Vehicle::getYear).descending();
+            case KILOMETRAGE_ASC -> Sort.by(Vehicle::getKilometersDriven).ascending();
+            case KILOMETRAGE_DESC -> Sort.by(Vehicle::getKilometersDriven).descending();
+            case DEFAULT -> Sort.by(Vehicle::getLastModifiedAt).descending().and(Sort.by(Vehicle::getId));
+        };
     }
 }

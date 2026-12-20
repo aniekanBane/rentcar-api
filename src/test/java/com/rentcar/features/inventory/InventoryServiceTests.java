@@ -4,12 +4,22 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.function.Function;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.domain.Specification;
+import org.springframework.data.jpa.repository.JpaSpecificationExecutor.SpecificationFluentQuery;
 
 import com.rentcar.application.exceptions.ConflictException;
 import com.rentcar.application.exceptions.NotFoundException;
@@ -21,8 +31,12 @@ import com.rentcar.domain.organization.Agency;
 import com.rentcar.domain.shared.Address;
 import com.rentcar.domain.shared.PhoneNumber;
 import com.rentcar.domain.shared.exceptions.DomainException;
+import com.rentcar.features.inventory.models.VehicleListFilter;
+import com.rentcar.features.inventory.models.VehicleSortBy;
+import com.rentcar.features.inventory.models.VehicleSummaryView;
 import com.rentcar.features.inventory.services.InventoryErrorCode;
 import com.rentcar.features.inventory.services.InventoryServiceImpl;
+import com.rentcar.features.shared.models.PageCriteria;
 import com.rentcar.objectfactories.InventoryTestFactory;
 import com.rentcar.persistence.repositories.AgencyRepository;
 import com.rentcar.persistence.repositories.VehicleRepository;
@@ -30,6 +44,7 @@ import com.rentcar.persistence.repositories.VehicleRepository;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -37,7 +52,7 @@ import static org.mockito.Mockito.when;
 
 /** Unit test suite for {@link InventoryServiceImpl}, focusing on validation and error branches. */
 @ExtendWith(MockitoExtension.class)
-class InventoryServiceImplTests {
+class InventoryServiceTests {
 
     @Mock
     private VehicleRepository vehicleRepository;
@@ -215,5 +230,65 @@ class InventoryServiceImplTests {
         assertThat(result.agencyName()).isEqualTo("Downtown Branch");
         assertThat(result.featuredImageLocation()).isEqualTo(primaryImage.location());
         assertThat(result.images()).hasSize(2);
+    }
+
+    @Test
+    void listVehiclesShouldThrowWhenFilterIsNull() {
+        var pageCriteria = new PageCriteria();
+
+        assertThatThrownBy(() -> inventoryService.listVehicles(null, pageCriteria))
+                .isInstanceOf(NullPointerException.class)
+                .hasMessage("filter must not be null");
+
+        verifyNoInteractions(vehicleRepository);
+    }
+
+    @Test
+    void listVehiclesShouldThrowWhenPageCriteriaIsNull() {
+        var filter = new VehicleListFilter();
+
+        assertThatThrownBy(() -> inventoryService.listVehicles(filter, null))
+                .isInstanceOf(NullPointerException.class)
+                .hasMessage("pageCriteria must not be null");
+
+        verifyNoInteractions(vehicleRepository);
+    }
+
+    @ParameterizedTest
+    @MethodSource("sortMappings")
+    @SuppressWarnings("unchecked")
+    void listVehiclesShouldMapSortByAndZeroBasedPageable(VehicleSortBy sortBy, Sort expectedSort) {
+        var filter = new VehicleListFilter(sortBy);
+        var pageCriteria = new PageCriteria(2, 15);
+
+        SpecificationFluentQuery<Vehicle> fluentQuery = mock(SpecificationFluentQuery.class);
+        SpecificationFluentQuery<VehicleSummaryView> projectedQuery = mock(SpecificationFluentQuery.class);
+        when(fluentQuery.as(VehicleSummaryView.class)).thenReturn(projectedQuery);
+        when(projectedQuery.page(any(Pageable.class))).thenReturn(Page.empty());
+        when(vehicleRepository.findBy(any(Specification.class), any())).thenAnswer(invocation -> {
+            Function<SpecificationFluentQuery<Vehicle>, Page<VehicleSummaryView>> queryFn = invocation.getArgument(1);
+            return queryFn.apply(fluentQuery);
+        });
+
+        var result = inventoryService.listVehicles(filter, pageCriteria);
+
+        var pageableCaptor = ArgumentCaptor.forClass(Pageable.class);
+        verify(projectedQuery).page(pageableCaptor.capture());
+
+        assertThat(result).isEmpty();
+        assertThat(pageableCaptor.getValue().getPageNumber()).isEqualTo(1);
+        assertThat(pageableCaptor.getValue().getPageSize()).isEqualTo(15);
+        assertThat(pageableCaptor.getValue().getSort()).isEqualTo(expectedSort);
+    }
+
+    private static List<Arguments> sortMappings() {
+        return List.of(
+                Arguments.of(VehicleSortBy.DAILY_RATE_ASC, Sort.by(Sort.Order.asc("dailyBaseRate"))),
+                Arguments.of(VehicleSortBy.DAILY_RATE_DESC, Sort.by(Sort.Order.desc("dailyBaseRate"))),
+                Arguments.of(VehicleSortBy.YEAR_ASC, Sort.by(Sort.Order.asc("year"))),
+                Arguments.of(VehicleSortBy.YEAR_DESC, Sort.by(Sort.Order.desc("year"))),
+                Arguments.of(VehicleSortBy.KILOMETRAGE_ASC, Sort.by(Sort.Order.asc("kilometersDriven"))),
+                Arguments.of(VehicleSortBy.KILOMETRAGE_DESC, Sort.by(Sort.Order.desc("kilometersDriven"))),
+                Arguments.of(VehicleSortBy.DEFAULT, Sort.by(Sort.Order.desc("lastModifiedAt"), Sort.Order.asc("id"))));
     }
 }
