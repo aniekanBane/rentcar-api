@@ -5,6 +5,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Supplier;
 
 import org.instancio.Assign;
@@ -41,6 +42,7 @@ import com.rentcar.features.inventory.models.VehicleSortBy;
 public final class InventoryTestFactory {
 
     private static final Faker FAKER = new Faker(Locale.FRANCE);
+    private static final AtomicInteger IMAGE_COUNTER = new AtomicInteger();
 
     public static RegisterVehicleRequest validRegisterVehicleRequest(UUID agencyId) {
         return Instancio.create(registerVehicleRequestModel(agencyId));
@@ -116,7 +118,7 @@ public final class InventoryTestFactory {
                 .set(Select.field(VehicleImageEntry::isPrimary), isPrimary)
                 .supply(
                         Select.field(VehicleImageEntry::location),
-                        () -> FAKER.internet().image())
+                        () -> "https://cdn.rentcar.test/vehicles/image-" + IMAGE_COUNTER.incrementAndGet() + ".jpg")
                 .supply(
                         Select.field(VehicleImageEntry::altText),
                         () -> FAKER.lorem().sentence(5))
