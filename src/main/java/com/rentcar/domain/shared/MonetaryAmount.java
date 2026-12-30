@@ -42,6 +42,26 @@ public record MonetaryAmount(BigDecimal value) implements Comparable<MonetaryAmo
     }
 
     /**
+     * Creates a {@link MonetaryAmount} instance from a {@code double} value.
+     *
+     * @param value the monetary amount decimal value
+     * @return a new {@link MonetaryAmount} instance
+     */
+    public static MonetaryAmount valueOf(double value) {
+        return new MonetaryAmount(BigDecimal.valueOf(value));
+    }
+
+    /**
+     * Creates a {@link MonetaryAmount} instance from a {@code long} value.
+     *
+     * @param value the monetary amount decimal value
+     * @return a new {@link MonetaryAmount} instance
+     */
+    public static MonetaryAmount valueOf(long value) {
+        return new MonetaryAmount(BigDecimal.valueOf(value));
+    }
+
+    /**
      * Compares this monetary numerically with {@code other}.
      *
      * @param other the monetary amount to compare against

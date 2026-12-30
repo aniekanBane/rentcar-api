@@ -28,4 +28,14 @@ public final class StringUtil {
     public static boolean isNullOrBlank(@Nullable String str) {
         return str == null || str.isBlank();
     }
+
+    /**
+     * Escapes a string for use in a LIKE clause.
+     *
+     * @param pattern the string to escape
+     * @return the escaped string
+     */
+    public static String escapeLikePattern(String pattern) {
+        return pattern.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");
+    }
 }
