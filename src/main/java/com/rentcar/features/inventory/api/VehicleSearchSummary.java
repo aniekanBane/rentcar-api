@@ -19,4 +19,5 @@ public record VehicleSearchSummary(
         @Nullable Double kilometersDriven,
         @Nullable String featuredImageLocation,
         @Nullable UUID agencyId,
-        @Nullable String agencyName) {}
+        @Nullable String agencyName,
+        @Nullable String agencyCity) {}

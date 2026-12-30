@@ -1,42 +1,16 @@
 package com.rentcar.features.inventory;
 
-import java.util.Set;
-
-import jakarta.validation.ConstraintViolation;
-import jakarta.validation.Validation;
-import jakarta.validation.Validator;
-import jakarta.validation.ValidatorFactory;
-
-import org.junit.jupiter.api.AfterAll;
-import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
 import com.rentcar.domain.inventory.VehicleImage;
 import com.rentcar.features.inventory.api.VehicleImageEntry;
 import com.rentcar.objectfactories.InventoryTestFactory;
+import com.rentcar.testsupport.AbstractValidationTests;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
 /** Validation unit test suite for {@link VehicleImageEntry}. */
-class VehicleImageEntryTests {
-
-    private static ValidatorFactory validatorFactory;
-    private static Validator validator;
-
-    @BeforeAll
-    static void setUpValidator() {
-        validatorFactory = Validation.buildDefaultValidatorFactory();
-        validator = validatorFactory.getValidator();
-    }
-
-    @AfterAll
-    static void closeValidatorFactory() {
-        validatorFactory.close();
-    }
-
-    private static Set<ConstraintViolation<VehicleImageEntry>> validate(VehicleImageEntry entry) {
-        return validator.validate(entry);
-    }
+class VehicleImageEntryTests extends AbstractValidationTests {
 
     @Test
     void shouldPassValidationWhenAllFieldsAreValid() {

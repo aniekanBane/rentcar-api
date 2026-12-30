@@ -39,5 +39,13 @@ public interface VehicleSummaryView {
         UUID getId();
 
         String getName();
+
+        AddressView getAddress();
+
+        interface AddressView {
+            String getCountry();
+
+            String getCity();
+        }
     }
 }

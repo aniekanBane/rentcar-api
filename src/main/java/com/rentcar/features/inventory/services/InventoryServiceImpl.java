@@ -1,6 +1,7 @@
 package com.rentcar.features.inventory.services;
 
 import java.util.Objects;
+import java.util.UUID;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Sort;
@@ -16,7 +17,7 @@ import com.rentcar.domain.inventory.VehicleImage;
 import com.rentcar.domain.inventory.VehicleStatus;
 import com.rentcar.features.inventory.InventoryMapper;
 import com.rentcar.features.inventory.models.RegisterVehicleCommand;
-import com.rentcar.features.inventory.models.VehicleDetailDto;
+import com.rentcar.features.inventory.models.VehicleDto;
 import com.rentcar.features.inventory.models.VehicleListFilter;
 import com.rentcar.features.inventory.models.VehicleSortBy;
 import com.rentcar.features.inventory.models.VehicleSummaryView;
@@ -38,7 +39,7 @@ public class InventoryServiceImpl implements InventoryService {
 
     @Override
     @Transactional
-    public VehicleDetailDto registerVehicle(RegisterVehicleCommand command) {
+    public VehicleDto registerVehicle(RegisterVehicleCommand command) {
         Objects.requireNonNull(command, "command must not be null");
 
         // 1. Create the entity
@@ -109,7 +110,19 @@ public class InventoryServiceImpl implements InventoryService {
         // 5. Persist the entity
         vehicle = vehicleRepository.save(vehicle);
 
-        return InventoryMapper.toVehicleDetailDto(vehicle);
+        return InventoryMapper.toVehicleDto(vehicle);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public VehicleDto getVehicle(UUID vehicleId) {
+        Objects.requireNonNull(vehicleId, "vehicle id must not be null.");
+
+        return vehicleRepository
+                .findWithImagesAndAgencyById(vehicleId)
+                .map(InventoryMapper::toVehicleDto)
+                .orElseThrow(() -> new NotFoundException(
+                        InventoryErrorCode.VEHICLE_NOT_FOUND, "The specified vehicle does not exist."));
     }
 
     @Override

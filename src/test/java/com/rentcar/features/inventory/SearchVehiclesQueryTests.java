@@ -5,15 +5,9 @@ import java.time.Year;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
-import java.util.Set;
 
 import jakarta.validation.ConstraintViolation;
-import jakarta.validation.Validation;
-import jakarta.validation.Validator;
-import jakarta.validation.ValidatorFactory;
 
-import org.junit.jupiter.api.AfterAll;
-import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.NullAndEmptySource;
@@ -22,31 +16,15 @@ import org.junit.jupiter.params.provider.ValueSource;
 import com.rentcar.domain.inventory.VehicleCategory;
 import com.rentcar.domain.inventory.VehicleConstraint;
 import com.rentcar.features.inventory.api.SearchVehiclesQuery;
+import com.rentcar.features.inventory.api.VehicleFilterQuery;
 import com.rentcar.features.inventory.models.VehicleSortBy;
 import com.rentcar.objectfactories.InventoryTestFactory;
+import com.rentcar.testsupport.AbstractValidationTests;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
 /** Validation unit test suite for {@link SearchVehiclesQuery}. */
-class SearchVehiclesQueryTests {
-
-    private static ValidatorFactory validatorFactory;
-    private static Validator validator;
-
-    @BeforeAll
-    static void setUpValidator() {
-        validatorFactory = Validation.buildDefaultValidatorFactory();
-        validator = validatorFactory.getValidator();
-    }
-
-    @AfterAll
-    static void closeValidatorFactory() {
-        validatorFactory.close();
-    }
-
-    private static Set<ConstraintViolation<SearchVehiclesQuery>> validate(SearchVehiclesQuery query) {
-        return validator.validate(query);
-    }
+class SearchVehiclesQueryTests extends AbstractValidationTests {
 
     @Test
     void validPopulatedQueryShouldHaveNoViolations() {
@@ -65,7 +43,9 @@ class SearchVehiclesQueryTests {
 
     @Test
     void searchExceedingMaxLengthShouldFailValidation() {
-        var query = SearchVehiclesQuery.builder().search("a".repeat(25)).build();
+        var query = SearchVehiclesQuery.builder()
+                .search("a".repeat(VehicleFilterQuery.SEARCH_MAX_LENGTH + 1))
+                .build();
 
         assertThat(validate(query))
                 .extracting(v -> v.getPropertyPath().toString())
@@ -173,7 +153,7 @@ class SearchVehiclesQueryTests {
 
     @Test
     void categoriesExceedingMaxSizeShouldFailValidation() {
-        var categories = Collections.nCopies(SearchVehiclesQuery.CATEGORIES_MAX_SIZE + 1, VehicleCategory.SEDAN);
+        var categories = Collections.nCopies(VehicleFilterQuery.CATEGORIES_MAX_SIZE + 1, VehicleCategory.SEDAN);
         var query = SearchVehiclesQuery.builder().categories(categories).build();
 
         assertThat(validate(query))
@@ -192,7 +172,7 @@ class SearchVehiclesQueryTests {
 
     @Test
     void makesExceedingMaxSizeShouldFailValidation() {
-        var makes = Collections.nCopies(SearchVehiclesQuery.MAKES_MAX_SIZE + 1, "Toyota");
+        var makes = Collections.nCopies(VehicleFilterQuery.MAKES_MAX_SIZE + 1, "Toyota");
         var query = SearchVehiclesQuery.builder().makes(makes).build();
 
         assertThat(validate(query))
@@ -211,7 +191,7 @@ class SearchVehiclesQueryTests {
 
     @Test
     void modelsExceedingMaxSizeShouldFailValidation() {
-        var models = Collections.nCopies(SearchVehiclesQuery.MODELS_MAX_SIZE + 1, "Corolla");
+        var models = Collections.nCopies(VehicleFilterQuery.MODELS_MAX_SIZE + 1, "Corolla");
         var query = SearchVehiclesQuery.builder().models(models).build();
 
         assertThat(validate(query))
@@ -221,7 +201,7 @@ class SearchVehiclesQueryTests {
 
     @Test
     void colorsExceedingMaxSizeShouldFailValidation() {
-        var colors = Collections.nCopies(SearchVehiclesQuery.COLORS_MAX_SIZE + 1, "Black");
+        var colors = Collections.nCopies(VehicleFilterQuery.COLORS_MAX_SIZE + 1, "Black");
         var query = SearchVehiclesQuery.builder().colors(colors).build();
 
         assertThat(validate(query))

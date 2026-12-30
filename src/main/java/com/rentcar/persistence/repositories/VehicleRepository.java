@@ -1,7 +1,9 @@
 package com.rentcar.persistence.repositories;
 
+import java.util.Optional;
 import java.util.UUID;
 
+import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 
@@ -18,4 +20,11 @@ public interface VehicleRepository extends JpaRepository<Vehicle, UUID>, JpaSpec
 
     /** Checks if a vehicle has this parking space assigned as its location. */
     boolean existsByParkingLocation(String parkingLocation);
+
+    /**
+     * @param vehicleId
+     * @return
+     */
+    @EntityGraph(attributePaths = {"images", "agency"})
+    Optional<Vehicle> findWithImagesAndAgencyById(UUID vehicleId);
 }

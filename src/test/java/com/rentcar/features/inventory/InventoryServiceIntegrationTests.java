@@ -18,6 +18,7 @@ import com.rentcar.domain.inventory.VehicleCategory;
 import com.rentcar.domain.inventory.VehicleStatus;
 import com.rentcar.domain.organization.Agency;
 import com.rentcar.domain.shared.MonetaryAmount;
+import com.rentcar.features.inventory.models.VehicleDto;
 import com.rentcar.features.inventory.models.VehicleListFilter;
 import com.rentcar.features.inventory.models.VehicleSortBy;
 import com.rentcar.features.inventory.services.InventoryErrorCode;
@@ -77,8 +78,7 @@ class InventoryServiceIntegrationTests {
         assertThat(result.vin()).isEqualTo(base.vin());
         assertThat(result.registrationNumber()).isEqualTo(base.registrationNumber());
         assertThat(result.status()).isEqualTo(VehicleStatus.AVAILABLE);
-        assertThat(result.agencyId()).isEqualTo(agency.getId());
-        assertThat(result.agencyName()).isEqualTo(agency.getName());
+        assertAgencyMatches(result.agency(), agency);
         assertThat(result.featuredImageLocation()).isEqualTo(primaryImage.location());
         assertThat(result.images()).hasSize(2);
         assertThat(result.createdAt()).isNotNull();
@@ -182,5 +182,40 @@ class InventoryServiceIntegrationTests {
                 new PageCriteria(1, 5));
 
         assertThat(filtered.getContent()).extracting(v -> v.getYear()).containsExactly(2025, 2024, 2023);
+    }
+
+    @Test
+    void getVehicleShouldReturnPersistedVehicleWithImagesAndAgencyOutsideTransaction() {
+        var agency = persistAgency();
+        var secondaryImage = InventoryTestFactory.addVehicleImageCommand();
+        var primaryImage = InventoryTestFactory.primaryAddVehicleImageCommand();
+        var command = InventoryTestFactory.validRegisterVehicleCommand(agency.getId()).toBuilder()
+                .images(List.of(secondaryImage, primaryImage))
+                .build();
+        var registered = inventoryService.registerVehicle(command);
+
+        var fetched = inventoryService.getVehicle(registered.vehicleId());
+
+        assertThat(fetched.vehicleId()).isEqualTo(registered.vehicleId());
+        assertThat(fetched.vin()).isEqualTo(registered.vin());
+        assertAgencyMatches(fetched.agency(), agency);
+        assertThat(fetched.images()).hasSize(2);
+        assertThat(fetched.featuredImageLocation()).isEqualTo(primaryImage.location());
+    }
+
+    @Test
+    void getVehicleShouldThrowNotFoundExceptionWhenVehicleDoesNotExist() {
+        assertThatThrownBy(() -> inventoryService.getVehicle(UUID.randomUUID()))
+                .isInstanceOf(NotFoundException.class)
+                .extracting(ex -> ((NotFoundException) ex).getErrorCode())
+                .isEqualTo(InventoryErrorCode.VEHICLE_NOT_FOUND);
+    }
+
+    private static void assertAgencyMatches(VehicleDto.AgencyInfo actual, Agency expected) {
+        assertThat(actual).isNotNull();
+        assertThat(actual.id()).isEqualTo(expected.getId());
+        assertThat(actual.name()).isEqualTo(expected.getName());
+        assertThat(actual.address()).isEqualTo(expected.getAddress());
+        assertThat(actual.contactNumber()).isEqualTo(expected.getContactNumber());
     }
 }

@@ -6,16 +6,8 @@ import java.time.Year;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
-import java.util.Set;
 import java.util.UUID;
 
-import jakarta.validation.ConstraintViolation;
-import jakarta.validation.Validation;
-import jakarta.validation.Validator;
-import jakarta.validation.ValidatorFactory;
-
-import org.junit.jupiter.api.AfterAll;
-import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.NullAndEmptySource;
@@ -26,29 +18,12 @@ import com.rentcar.domain.inventory.VehicleImage;
 import com.rentcar.features.inventory.api.RegisterVehicleRequest;
 import com.rentcar.features.inventory.api.VehicleImageEntry;
 import com.rentcar.objectfactories.InventoryTestFactory;
+import com.rentcar.testsupport.AbstractValidationTests;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
 /** Validation unit test suite for {@link RegisterVehicleRequest}. */
-class RegisterVehicleRequestTests {
-
-    private static ValidatorFactory validatorFactory;
-    private static Validator validator;
-
-    @BeforeAll
-    static void setUpValidator() {
-        validatorFactory = Validation.buildDefaultValidatorFactory();
-        validator = validatorFactory.getValidator();
-    }
-
-    @AfterAll
-    static void closeValidatorFactory() {
-        validatorFactory.close();
-    }
-
-    private static Set<ConstraintViolation<RegisterVehicleRequest>> validate(RegisterVehicleRequest request) {
-        return validator.validate(request);
-    }
+class RegisterVehicleRequestTests extends AbstractValidationTests {
 
     @Test
     void shouldPassValidationWhenAllFieldsAreValid() {

@@ -6,6 +6,7 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Function;
 
+import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -21,15 +22,13 @@ import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor.SpecificationFluentQuery;
 
+import com.rentcar.application.exceptions.ApplicationException;
 import com.rentcar.application.exceptions.ConflictException;
 import com.rentcar.application.exceptions.NotFoundException;
 import com.rentcar.application.exceptions.RuleViolationException;
 import com.rentcar.domain.inventory.Vehicle;
 import com.rentcar.domain.inventory.VehicleErrorCode;
 import com.rentcar.domain.inventory.VehicleStatus;
-import com.rentcar.domain.organization.Agency;
-import com.rentcar.domain.shared.Address;
-import com.rentcar.domain.shared.PhoneNumber;
 import com.rentcar.domain.shared.exceptions.DomainException;
 import com.rentcar.features.inventory.models.VehicleListFilter;
 import com.rentcar.features.inventory.models.VehicleSortBy;
@@ -38,6 +37,7 @@ import com.rentcar.features.inventory.services.InventoryErrorCode;
 import com.rentcar.features.inventory.services.InventoryServiceImpl;
 import com.rentcar.features.shared.models.PageCriteria;
 import com.rentcar.objectfactories.InventoryTestFactory;
+import com.rentcar.objectfactories.OrganizationTestFactory;
 import com.rentcar.persistence.repositories.AgencyRepository;
 import com.rentcar.persistence.repositories.VehicleRepository;
 
@@ -76,10 +76,7 @@ class InventoryServiceTests {
                 .vin("INVALID")
                 .build();
 
-        assertThatThrownBy(() -> inventoryService.registerVehicle(command))
-                .isInstanceOf(DomainException.class)
-                .extracting(ex -> ((DomainException) ex).getErrorCode())
-                .isEqualTo(VehicleErrorCode.INVALID_VIN);
+        assertThrowsDomainError(() -> inventoryService.registerVehicle(command), VehicleErrorCode.INVALID_VIN);
 
         verifyNoInteractions(vehicleRepository, agencyRepository);
     }
@@ -90,10 +87,10 @@ class InventoryServiceTests {
                 .images(List.of())
                 .build();
 
-        assertThatThrownBy(() -> inventoryService.registerVehicle(command))
-                .isInstanceOf(RuleViolationException.class)
-                .extracting(ex -> ((RuleViolationException) ex).getErrorCode())
-                .isEqualTo(InventoryErrorCode.INVALID_IMAGE_COUNT);
+        assertThrowsApplicationError(
+                () -> inventoryService.registerVehicle(command),
+                RuleViolationException.class,
+                InventoryErrorCode.INVALID_IMAGE_COUNT);
 
         verifyNoInteractions(vehicleRepository, agencyRepository);
     }
@@ -106,10 +103,10 @@ class InventoryServiceTests {
                 .images(List.of(firstPrimary, secondPrimary))
                 .build();
 
-        assertThatThrownBy(() -> inventoryService.registerVehicle(command))
-                .isInstanceOf(RuleViolationException.class)
-                .extracting(ex -> ((RuleViolationException) ex).getErrorCode())
-                .isEqualTo(InventoryErrorCode.MULTIPLE_FEATURED_IMAGES);
+        assertThrowsApplicationError(
+                () -> inventoryService.registerVehicle(command),
+                RuleViolationException.class,
+                InventoryErrorCode.MULTIPLE_FEATURED_IMAGES);
 
         verifyNoInteractions(vehicleRepository, agencyRepository);
     }
@@ -122,10 +119,10 @@ class InventoryServiceTests {
                 .build();
         when(vehicleRepository.existsByVin(base.vin())).thenReturn(true);
 
-        assertThatThrownBy(() -> inventoryService.registerVehicle(command))
-                .isInstanceOf(ConflictException.class)
-                .extracting(ex -> ((ConflictException) ex).getErrorCode())
-                .isEqualTo(InventoryErrorCode.VIN_CONFLICT);
+        assertThrowsApplicationError(
+                () -> inventoryService.registerVehicle(command),
+                ConflictException.class,
+                InventoryErrorCode.VIN_CONFLICT);
 
         verify(vehicleRepository, never()).save(any());
         verifyNoInteractions(agencyRepository);
@@ -138,10 +135,10 @@ class InventoryServiceTests {
         when(vehicleRepository.existsByRegistrationNumber(command.registrationNumber()))
                 .thenReturn(true);
 
-        assertThatThrownBy(() -> inventoryService.registerVehicle(command))
-                .isInstanceOf(ConflictException.class)
-                .extracting(ex -> ((ConflictException) ex).getErrorCode())
-                .isEqualTo(InventoryErrorCode.REGISTRATION_NUMBER_CONFLICT);
+        assertThrowsApplicationError(
+                () -> inventoryService.registerVehicle(command),
+                ConflictException.class,
+                InventoryErrorCode.REGISTRATION_NUMBER_CONFLICT);
 
         verify(vehicleRepository, never()).save(any());
         verifyNoInteractions(agencyRepository);
@@ -157,10 +154,10 @@ class InventoryServiceTests {
                 .thenReturn(false);
         when(vehicleRepository.existsByParkingLocation("A-01")).thenReturn(true);
 
-        assertThatThrownBy(() -> inventoryService.registerVehicle(command))
-                .isInstanceOf(ConflictException.class)
-                .extracting(ex -> ((ConflictException) ex).getErrorCode())
-                .isEqualTo(InventoryErrorCode.PARKING_LOCATION_CONFLICT);
+        assertThrowsApplicationError(
+                () -> inventoryService.registerVehicle(command),
+                ConflictException.class,
+                InventoryErrorCode.PARKING_LOCATION_CONFLICT);
 
         verify(vehicleRepository, never()).save(any());
         verifyNoInteractions(agencyRepository);
@@ -194,10 +191,10 @@ class InventoryServiceTests {
         when(vehicleRepository.existsByParkingLocation("A-01")).thenReturn(false);
         when(agencyRepository.findById(agencyId)).thenReturn(Optional.empty());
 
-        assertThatThrownBy(() -> inventoryService.registerVehicle(command))
-                .isInstanceOf(NotFoundException.class)
-                .extracting(ex -> ((NotFoundException) ex).getErrorCode())
-                .isEqualTo(InventoryErrorCode.AGENCY_NOT_FOUND);
+        assertThrowsApplicationError(
+                () -> inventoryService.registerVehicle(command),
+                NotFoundException.class,
+                InventoryErrorCode.AGENCY_NOT_FOUND);
 
         verify(vehicleRepository, never()).save(any());
     }
@@ -205,10 +202,8 @@ class InventoryServiceTests {
     @Test
     void registerVehicleShouldReturnMappedDetailsWhenValidWithAgency() {
         var agencyId = UUID.randomUUID();
-        var agency = new Agency(
-                "Downtown Branch",
-                new Address("FR", "Paris", "123 Main St", "75001", "Ile-de-France"),
-                new PhoneNumber("+33123456789"));
+        var agency =
+                OrganizationTestFactory.agencyBuilder().name("Downtown Branch").build();
         var primaryImage = InventoryTestFactory.primaryAddVehicleImageCommand();
         var secondaryImage = InventoryTestFactory.addVehicleImageCommand();
         var command = InventoryTestFactory.validRegisterVehicleCommand(agencyId).toBuilder()
@@ -227,9 +222,48 @@ class InventoryServiceTests {
 
         assertThat(result.vin()).isEqualTo(command.vin());
         assertThat(result.status()).isEqualTo(VehicleStatus.AVAILABLE);
-        assertThat(result.agencyName()).isEqualTo("Downtown Branch");
+        assertThat(result.agency()).isNotNull();
+        assertThat(result.agency().name()).isEqualTo("Downtown Branch");
         assertThat(result.featuredImageLocation()).isEqualTo(primaryImage.location());
         assertThat(result.images()).hasSize(2);
+    }
+
+    @Test
+    void getVehicleShouldThrowNullPointerExceptionWhenVehicleIdIsNull() {
+        assertThatThrownBy(() -> inventoryService.getVehicle(null))
+                .isInstanceOf(NullPointerException.class)
+                .hasMessage("vehicle id must not be null.");
+
+        verifyNoInteractions(vehicleRepository, agencyRepository);
+    }
+
+    @Test
+    void getVehicleShouldThrowNotFoundExceptionWhenVehicleDoesNotExist() {
+        var vehicleId = UUID.randomUUID();
+        when(vehicleRepository.findWithImagesAndAgencyById(vehicleId)).thenReturn(Optional.empty());
+
+        assertThrowsApplicationError(
+                () -> inventoryService.getVehicle(vehicleId),
+                NotFoundException.class,
+                InventoryErrorCode.VEHICLE_NOT_FOUND);
+    }
+
+    @Test
+    void getVehicleShouldReturnMappedDtoWhenVehicleExists() {
+        var vehicleId = UUID.randomUUID();
+        var agency =
+                OrganizationTestFactory.agencyBuilder().name("Downtown Branch").build();
+        var vehicle = InventoryTestFactory.vehicleBuilder().agency(agency).build();
+        when(vehicleRepository.findWithImagesAndAgencyById(vehicleId)).thenReturn(Optional.of(vehicle));
+
+        var result = inventoryService.getVehicle(vehicleId);
+
+        assertThat(result.vin()).isEqualTo(vehicle.getVin());
+        assertThat(result.agency()).isNotNull();
+        assertThat(result.agency().name()).isEqualTo("Downtown Branch");
+        assertThat(result.agency().address()).isEqualTo(agency.getAddress());
+        assertThat(result.agency().contactNumber()).isEqualTo(agency.getContactNumber());
+        assertThat(result.images()).hasSameSizeAs(vehicle.getImages());
     }
 
     @Test
@@ -290,5 +324,20 @@ class InventoryServiceTests {
                 Arguments.of(VehicleSortBy.KILOMETRAGE_ASC, Sort.by(Sort.Order.asc("kilometersDriven"))),
                 Arguments.of(VehicleSortBy.KILOMETRAGE_DESC, Sort.by(Sort.Order.desc("kilometersDriven"))),
                 Arguments.of(VehicleSortBy.DEFAULT, Sort.by(Sort.Order.desc("lastModifiedAt"), Sort.Order.asc("id"))));
+    }
+
+    private static void assertThrowsDomainError(ThrowingCallable callable, String expectedErrorCode) {
+        assertThatThrownBy(callable)
+                .isInstanceOf(DomainException.class)
+                .extracting(ex -> ((DomainException) ex).getErrorCode())
+                .isEqualTo(expectedErrorCode);
+    }
+
+    private static <T extends ApplicationException> void assertThrowsApplicationError(
+            ThrowingCallable callable, Class<T> exceptionType, String expectedErrorCode) {
+        assertThatThrownBy(callable)
+                .isInstanceOf(exceptionType)
+                .extracting(ex -> exceptionType.cast(ex).getErrorCode())
+                .isEqualTo(expectedErrorCode);
     }
 }

@@ -24,11 +24,14 @@ import net.datafaker.Faker;
 import com.rentcar.domain.inventory.Vehicle;
 import com.rentcar.domain.inventory.VehicleCategory;
 import com.rentcar.domain.inventory.VehicleConstraint;
+import com.rentcar.domain.inventory.VehicleImage;
 import com.rentcar.domain.inventory.VehicleStatus;
 import com.rentcar.domain.organization.Agency;
 import com.rentcar.domain.shared.MonetaryAmount;
+import com.rentcar.features.inventory.InventoryMapper;
 import com.rentcar.features.inventory.api.RegisterVehicleRequest;
 import com.rentcar.features.inventory.api.SearchVehiclesQuery;
+import com.rentcar.features.inventory.api.VehicleFilterQuery;
 import com.rentcar.features.inventory.api.VehicleImageEntry;
 import com.rentcar.features.inventory.models.AddVehicleImageCommand;
 import com.rentcar.features.inventory.models.RegisterVehicleCommand;
@@ -121,82 +124,23 @@ public final class InventoryTestFactory {
     }
 
     public static RegisterVehicleCommand validRegisterVehicleCommand(UUID agencyId) {
-        return Instancio.create(registerVehicleCommandModel(agencyId));
+        return InventoryMapper.toCommand(validRegisterVehicleRequest(agencyId));
     }
 
     public static RegisterVehicleCommand validRegisterVehicleCommand() {
-        return Instancio.create(registerVehicleCommandModel(null));
-    }
-
-    @SuppressWarnings("null")
-    public static Model<RegisterVehicleCommand> registerVehicleCommandModel(@Nullable UUID agencyId) {
-        return Instancio.of(RegisterVehicleCommand.class)
-                .supply(
-                        Select.field(RegisterVehicleCommand::vin),
-                        () -> FAKER.vehicle().vin())
-                .supply(
-                        Select.field(RegisterVehicleCommand::registrationNumber),
-                        () -> FAKER.vehicle().licensePlate())
-                .supply(
-                        Select.field(RegisterVehicleCommand::make),
-                        () -> FAKER.vehicle().make())
-                .supply(
-                        Select.field(RegisterVehicleCommand::model),
-                        () -> FAKER.vehicle().model())
-                .supply(
-                        Select.field(RegisterVehicleCommand::color),
-                        () -> FAKER.color().name())
-                .generate(
-                        Select.field(RegisterVehicleCommand::year),
-                        gen -> gen.ints().range(2000, 2025))
-                .assign(Assign.given(
-                                Select.field(RegisterVehicleCommand::category),
-                                Select.field(RegisterVehicleCommand::dailyRate))
-                        .generate(
-                                When.is(VehicleCategory.CITY_CAR),
-                                gen -> generateDailyRate(gen, VehicleCategory.CITY_CAR))
-                        .generate(When.is(VehicleCategory.SEDAN), gen -> generateDailyRate(gen, VehicleCategory.SEDAN))
-                        .generate(When.is(VehicleCategory.SUV), gen -> generateDailyRate(gen, VehicleCategory.SUV))
-                        .generate(
-                                When.is(VehicleCategory.UTILITY),
-                                gen -> generateDailyRate(gen, VehicleCategory.UTILITY))
-                        .generate(
-                                When.is(VehicleCategory.LUXURY), gen -> generateDailyRate(gen, VehicleCategory.LUXURY)))
-                .generate(
-                        Select.field(RegisterVehicleCommand::kilometersDriven),
-                        gen -> gen.doubles().range(0.0, 200000.0).nullable())
-                .generate(
-                        Select.field(RegisterVehicleCommand::remainingFuel),
-                        gen -> gen.doubles().range(0.0, 100.0).nullable())
-                .supply(Select.field(RegisterVehicleCommand::parkingLocation), () -> validParkingLocation())
-                .set(Select.field(RegisterVehicleCommand::agencyId), agencyId)
-                .supply(
-                        Select.field(RegisterVehicleCommand::images),
-                        () -> generateImages(
-                                InventoryTestFactory::primaryAddVehicleImageCommand,
-                                addVehicleImageCommandModel(false)))
-                .toModel();
+        return InventoryMapper.toCommand(validRegisterVehicleRequest());
     }
 
     public static AddVehicleImageCommand primaryAddVehicleImageCommand() {
-        return Instancio.create(addVehicleImageCommandModel(true));
+        return toCommand(primaryVehicleImageEntry());
     }
 
     public static AddVehicleImageCommand addVehicleImageCommand() {
-        return Instancio.create(addVehicleImageCommandModel(false));
+        return toCommand(vehicleImageEntry());
     }
 
-    @SuppressWarnings("null")
-    public static Model<AddVehicleImageCommand> addVehicleImageCommandModel(boolean isPrimary) {
-        return Instancio.of(AddVehicleImageCommand.class)
-                .set(Select.field(AddVehicleImageCommand::isPrimary), isPrimary)
-                .supply(
-                        Select.field(AddVehicleImageCommand::location),
-                        () -> FAKER.internet().image())
-                .supply(
-                        Select.field(AddVehicleImageCommand::altText),
-                        () -> FAKER.lorem().sentence(5))
-                .toModel();
+    private static AddVehicleImageCommand toCommand(VehicleImageEntry entry) {
+        return new AddVehicleImageCommand(entry.isPrimary(), entry.location(), entry.altText());
     }
 
     public static String validParkingLocation() {
@@ -209,12 +153,6 @@ public final class InventoryTestFactory {
                 .bigDecimal()
                 .range(BigDecimal.valueOf(bounds.min()), BigDecimal.valueOf(bounds.max()))
                 .scale(MonetaryAmount.SCALE);
-    }
-
-    @SuppressWarnings("null")
-    private static GeneratorSpec<MonetaryAmount> generateDailyRate(Generators gen, VehicleCategory category) {
-        var bounds = dailyRateBounds(category);
-        return gen.ints().range(bounds.min(), bounds.max()).as(MonetaryAmount::valueOf);
     }
 
     private static RateBounds dailyRateBounds(VehicleCategory category) {
@@ -257,6 +195,7 @@ public final class InventoryTestFactory {
         private @Nullable Double remainingFuel = 1.0;
         private @Nullable String parkingLocation = null;
         private @Nullable Agency agency = null;
+        private List<VehicleImage> images = List.of();
 
         public VehicleBuilder useSeed(int seed) {
             seed = Math.abs(seed);
@@ -338,6 +277,18 @@ public final class InventoryTestFactory {
             return this;
         }
 
+        public VehicleBuilder images(List<VehicleImage> images) {
+            this.images = List.copyOf(images);
+            return this;
+        }
+
+        public VehicleBuilder addImage(VehicleImage image) {
+            var updated = new ArrayList<>(this.images);
+            updated.add(image);
+            this.images = updated;
+            return this;
+        }
+
         public Vehicle build() {
             var vehicle =
                     new Vehicle(vin, registrationNumber, make, model, color, year, category, dailyBaseRate, status);
@@ -346,6 +297,9 @@ public final class InventoryTestFactory {
             vehicle.setParkingLocation(parkingLocation);
             if (agency != null) {
                 vehicle.setAgency(agency);
+            }
+            for (var image : images) {
+                vehicle.addImage(image);
             }
             return vehicle;
         }
@@ -356,10 +310,14 @@ public final class InventoryTestFactory {
         int maxYear = FAKER.number().numberBetween(minYear, 2026);
         int minRate = FAKER.number().numberBetween(20, 80);
         int maxRate = FAKER.number().numberBetween(minRate, 500);
+        String search = FAKER.vehicle().make();
+        if (search.length() > VehicleFilterQuery.SEARCH_MAX_LENGTH) {
+            search = search.substring(0, VehicleFilterQuery.SEARCH_MAX_LENGTH);
+        }
 
         return SearchVehiclesQuery.builder()
                 .sortBy(VehicleSortBy.DEFAULT)
-                .search(FAKER.vehicle().make())
+                .search(search)
                 .minYear(minYear)
                 .maxYear(maxYear)
                 .minDailyRate(minRate)

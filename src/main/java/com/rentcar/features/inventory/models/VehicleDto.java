@@ -9,9 +9,11 @@ import org.jspecify.annotations.Nullable;
 import com.rentcar.domain.inventory.VehicleCategory;
 import com.rentcar.domain.inventory.VehicleImage;
 import com.rentcar.domain.inventory.VehicleStatus;
+import com.rentcar.domain.shared.Address;
 import com.rentcar.domain.shared.MonetaryAmount;
+import com.rentcar.domain.shared.PhoneNumber;
 
-public record VehicleDetailDto(
+public record VehicleDto(
         UUID vehicleId,
         String vin,
         String registrationNumber,
@@ -25,9 +27,11 @@ public record VehicleDetailDto(
         @Nullable Double kilometersDriven,
         @Nullable Double remainingFuel,
         @Nullable String parkingLocation,
-        @Nullable UUID agencyId,
-        @Nullable String agencyName,
+        @Nullable AgencyInfo agency,
         @Nullable String featuredImageLocation,
         List<VehicleImage> images,
         Instant createdAt,
-        Instant lastModifiedAt) {}
+        Instant lastModifiedAt) {
+
+    public record AgencyInfo(UUID id, String name, Address address, PhoneNumber contactNumber) {}
+}

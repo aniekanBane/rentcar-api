@@ -199,6 +199,8 @@ class VehicleSpecificationTests {
         assertThat(toyotaView.getAgency()).isNotNull();
         assertThat(toyotaView.getAgency().getId()).isEqualTo(parisAgency.getId());
         assertThat(toyotaView.getAgency().getName()).isEqualTo(parisAgency.getName());
+        assertThat(toyotaView.getAgency().getAddress()).isNotNull();
+        assertThat(toyotaView.getAgency().getAddress().getCity()).isEqualTo(parisAgency.getCity());
         assertThat(bmwView.getAgency()).isNull();
     }
 }

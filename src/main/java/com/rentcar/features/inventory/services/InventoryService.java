@@ -1,10 +1,12 @@
 package com.rentcar.features.inventory.services;
 
+import java.util.UUID;
+
 import org.springframework.data.domain.Page;
 
 import com.rentcar.domain.inventory.Vehicle;
 import com.rentcar.features.inventory.models.RegisterVehicleCommand;
-import com.rentcar.features.inventory.models.VehicleDetailDto;
+import com.rentcar.features.inventory.models.VehicleDto;
 import com.rentcar.features.inventory.models.VehicleListFilter;
 import com.rentcar.features.inventory.models.VehicleSummaryView;
 import com.rentcar.features.shared.models.PageCriteria;
@@ -18,7 +20,15 @@ public interface InventoryService {
      * @param command the command containing vehicle registration details
      * @return the details of the newly registered vehicle
      */
-    VehicleDetailDto registerVehicle(RegisterVehicleCommand command);
+    VehicleDto registerVehicle(RegisterVehicleCommand command);
+
+    /**
+     * Retrieves the details of a specific {@link Vehicle} in the inventory.
+     *
+     * @param vehicleId the unique identifier of the vehicle
+     * @return the details of the specified vehicle if found
+     */
+    VehicleDto getVehicle(UUID vehicleId);
 
     /**
      * Retrive all {@link Vehicle vehicles} in the inventory based on the provided filter.
